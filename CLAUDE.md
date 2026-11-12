@@ -34,7 +34,7 @@ HTI Artificial Intelligence（Telecom SudParis，Decky Aspandi）的期末 Appli
 - 云端不做正式训练。长任务拆小，结果及时提交。环境配置见 `docs/cloud-setup.md`。
 - 本地实验优先用 conda 环境 `tf`（`D:\anaconda3\envs\tf\python.exe`，Python 3.11），缺的包装进去，不新建环境。`tf` 目前没有 PyTorch。本地 GPU 训练前先问用户：往 `tf` 装 CUDA 版 PyTorch（约 3 GB），还是用 base 环境（已有 torch 2.6.0+cu118，但 base 里 numpy 和 pandas 等模块有版本冲突）。
 - 本地大文件（数据集、权重、HuggingFace 和 Torch 缓存）都放在项目目录下（D 盘），不放快满的 C 盘：`HF_HOME`、`TORCH_HOME`、`YOLO_CONFIG_DIR` 指向项目内的 `.cache/`；pip 装大包加 `--no-cache-dir`。
-- 用户目录是 `C:\Users\王照峰`，Windows 下 OpenCV 不能读写含中文的路径：读写图片用 `cv2.imdecode` / `cv2.imencode` 配合 Python 文件读写，输出不要放到用户目录。
+- 本地 Windows 用户目录的路径含中文字符，而 Windows 下 OpenCV 不能读写含中文的路径：读写图片用 `cv2.imdecode` / `cv2.imencode` 配合 Python 文件读写，输出不要放到用户目录。
 - 代码要同时能在 Linux（云端）和 Windows（本地）跑：用 `pathlib` 和相对路径，不写死盘符。
 
 ## 仓库约定
