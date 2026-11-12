@@ -1,0 +1,25 @@
+# Course material stays local
+Project_Definition_2026.pdf
+
+# Datasets, training outputs and weights (re-create them with scripts)
+data/
+runs/
+*.pt
+*.pth
+*.onnx
+*.engine
+*.safetensors
+
+# Environments and caches
+.venv/
+venv/
+.cache/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Editors and OS
+.idea/
+.vscode/
+Thumbs.db
+.DS_Store
