@@ -1,0 +1,18 @@
+# Python packages for Seen & Unseen. Python 3.11 (local conda env `tf`) or 3.12+ (cloud).
+# PyTorch is NOT listed here: install it first for your platform.
+#   Local GPU (CUDA 12.1 wheels):  pip install --no-cache-dir torch torchvision --index-url https://download.pytorch.org/whl/cu121
+#   Cloud / CPU only:              pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+# Then: pip install --no-cache-dir -r requirements.txt
+# Versions in comments are the ones installed in the cloud session on 2026-11-13 (Python 3.13).
+
+ultralytics>=8.3          # 8.4.212
+numpy>=1.26,<3            # 2.5.3
+pandas>=2.2               # 3.0.5
+matplotlib>=3.8           # 3.11.2
+pillow>=10                # 12.3.0
+tqdm>=4.66                # 4.70.1
+requests>=2.31            # 2.34.2
+opencv-python>=4.9        # 5.0.0.93 headless in the cloud; use opencv-python-headless on servers without a display
+onnx>=1.16                # 1.23.2
+onnxruntime>=1.18         # 1.29.0
+transformers>=4.44        # 5.23.0  (Grounding DINO)
