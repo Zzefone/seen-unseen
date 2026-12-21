@@ -37,25 +37,27 @@ clean = 去掉 IsGroupOf=1 和 IsDepiction=1 的框。
 ### 1.2 数据规模
 
 - 来源：标注 CSV 在 storage.googleapis.com，图片在 open-images-dataset.s3.amazonaws.com（原图约 200～700 KB）。都不用注册。
-- **训练 + 验证池**：从 Open Images 训练划分里抽，每类最多 1,500 张图（按"含这一类的图"抽样；glasses、hat、scarf 抽到上限，watch、headphones、pen 全用）。一张图被抽中后，它上面 6 类的框全部保留。预计约 8,000 张（类别间有重叠，实际以脚本输出为准）。按图片 9:1 分成我们的 train / val。
-- **T1 测试集**：Open Images 的 validation + test 划分里含目标类框的图（约 3,000 张）。这两个划分的图像级标签是人工核验过的，比训练划分可靠，所以只用来测试，不参与训练和调参。
-- 下载时把长边缩到 640 像素再存 JPEG，每张估计 50～100 KB，全部数据（训练池 + T1 + T3）估计 1～2 GB。云端 30 GB 磁盘和本地 D 盘都够；云端只下几十张做冒烟测试。
-- 显存：RTX 3060 6 GB，imgsz 640，YOLO-n batch 32、YOLO-s batch 16 先试，爆显存就减半（用 Ultralytics 的 `batch=-1` 自动选也行）。每轮耗时在第一个实验（E1）实测后再定总预算，现在不估。
+- **训练 + 验证池**：从 Open Images 训练划分里抽，每类最多 1,500 张图（按"含这一类的图"抽样；glasses、hat、scarf 抽到上限，watch、headphones、pen 全用）。一张图被抽中后，它上面 6 类的框全部保留。实际选出 7,228 张（`scripts/oi_build.py select`，2026-12-21）。按图片 id 的哈希 9:1 分成我们的 train / val。
+- **T1 测试集**：Open Images 的 validation + test 划分里含目标类框的图（去掉有 IsGroupOf/IsDepiction 框的之后 2,543 张）。这两个划分的图像级标签是人工核验过的，比训练划分可靠，所以只用来测试，不参与训练和调参。
+- 下载时按 Rotation 转正，长边缩到 1,024 像素（留给更高输入分辨率的实验）再存 JPEG，实测每张约 160 KB，9,771 张约 1.6 GB。数据下载和训练在集群上跑（`docs/cluster.md`），云端只下几十张做冒烟测试。
+- 显存：默认 imgsz 640、batch 16；集群 GPU 显存大可以加大 batch，或用 Ultralytics 的 `batch=-1` 自动选。每轮耗时在第一个实验（E1）实测后再定总预算，现在不估。
 - 可选：加约 5% 不含任何目标类的背景图，减少误检（Ultralytics 文档建议 0～10%）。
 
 ### 1.3 清洗
 
-- IsGroupOf=1、IsDepiction=1 的框不进训练，在训练图里把它们当作"忽略区域"还是直接丢掉整张图，写数据脚本时测一下两种的数量再定，记录到 experiments.md。
+- 有 IsGroupOf=1 或 IsDepiction=1 框（属于我们的类）的图整张丢掉：YOLO 训练不支持"忽略区域"，只删框又会留下没标的物体。丢掉的数量：训练划分 68,035 张候选里 2,792 张，validation 647 张里 44 张，test 2,037 张里 97 张。
+- Glasses 和 Sunglasses 合并后，同一张图里 IoU > 0.5 的重复框只留一个（训练划分删了 10,564 个）。
+- 训练图里我们自己的类也有漏标（抽查看到脸上的眼镜没标）。这是 3.1 里的标签不完整问题在训练集上的表现，不额外处理，分析时提到。
 - 训练划分里 IsOccluded/IsTruncated 有 -1（未知），统计时排除。
 - 下载时按元数据里的 Rotation 字段旋转图片（Open Images 有一部分图需要转正）。
 
 ### 1.4 数据许可和署名
 
 - Open Images 的标注是 CC BY 4.0；图片来自 Flickr，官方标注为 CC BY 2.0，但 Google 说明不保证每张图的许可都准确。
-- 每张图的作者、原始链接和许可在元数据 CSV 里（`scripts/oi_common.py` 的 `images_*`）。数据脚本要把用到的图的这些信息存一份到 `data/`。
+- 每张图的作者、原始链接和许可在元数据 CSV 里（`scripts/oi_common.py` 的 `images_*`）。`scripts/oi_build.py` 已经把用到的图的这些信息存进 `data/openimages/selection.csv`。
 - PPT、网页版、博客里出现的 Open Images 图片，在图下或末页注明 "Images: Open Images Dataset V7 (Google), CC BY 2.0, author: …"；大量图片时末页统一列出来源并给出数据集链接。
 
-### 1.5 新增类别：Objects365（2026-12-21，待用户确认）
+### 1.5 新增类别：Objects365（2026-12-21，用户已确认）
 
 用户要求再加 5～10 类，用网上现成的数据，不自己拍。要求这些类不在 COCO 80 类（YOLO 预训练已经认识的）里，也不在 Open Images 600 类里（训练数据本身没有的）。
 
@@ -82,6 +84,8 @@ clean = 去掉 IsGroupOf=1 和 IsDepiction=1 的框。
 
 **下载方式**：需要的图平均分布在全部 50 个压缩包里，要逐个下载，边下边解压，只留需要的图，不在磁盘上存压缩包。每个包约 2.5 分钟，全部约 2 小时（约 190 GB 流量）。云端按每批 10 个包分批跑，也可以放到 Colab 上跑。每类封顶 1,500 张，抽出来的图预计 1～2 GB。
 
+**实际选图**（`scripts/o365_build.py select`）：每个新类最多 1,500 张（按短边 ≥ 32 像素的框选），共 8,688 张、33,785 个框，按图片哈希 8:1:1 分成 train / val / test。key 570 张、charger 567 张、globe 1,091 张（全部用上），其余 5 类各 1,500 张。test 里 key 只有 49 张，结果波动会比较大。抽查标签：框的位置正确；key 的标注质量一般，有一串钥匙的框，也有图片水印里钥匙图标的框。
+
 **和 Open Images 混用要注意**
 - Objects365 的图里也标了我们原来的类：Glasses、Hat、Watch、Pen/Pencil、Head Phone。导入时换成我们的类名（`scripts/o365_class_stats.py` 里的 `SAME_AS_OURS`），这样标签是全的。scarf 在 Objects365 里没有对应类，Objects365 图里的围巾就没有框。
 - Open Images 的图里如果有钥匙、钱包等新类，是没有框的，会让新类成绩稍微偏低，分析时量化。
@@ -90,7 +94,7 @@ clean = 去掉 IsGroupOf=1 和 IsDepiction=1 的框。
 
 ## 2. 训练
 
-主模型：Ultralytics YOLO 小模型（n 和 s），从 COCO 预训练权重微调。
+主模型：Ultralytics YOLO26 小模型（n 和 s），从 COCO 预训练权重微调；6 个 Open Images 类加 8 个 Objects365 类，共 14 类一起训练（类别表在 `scripts/classes.py`）。选 YOLO26 是因为它是 Ultralytics 现在的默认版本，推理不需要 NMS，导出 ONNX 做手机网页版更简单；`scripts/train.py --family yolo11` 可以换回 YOLO11。实验编号和参数在 `scripts/train.py` 的 `EXPERIMENTS` 里。
 
 ### 2.1 核心实验（必须跑完）
 

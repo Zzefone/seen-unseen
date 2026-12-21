@@ -31,6 +31,7 @@ HTI Artificial Intelligence（Telecom SudParis，Decky Aspandi）的期末 Appli
 | 适合 | 写代码、数据下载和转换脚本、小规模 CPU 冒烟测试（几十张图、1～2 轮）、开放词汇模型少量图片评估、文档、PPT 内容 | 正式训练和评估、摄像头测试、演示 |
 | 限制 | 后台命令约 30 分钟会被停；会话空闲会暂停，机器可能被回收；每个新会话从仓库重新克隆 | |
 
+- 用户有集群（2026-12-21 起）：完整数据下载和正式训练都在集群上跑，步骤见 `docs/cluster.md`；集群的作业系统、GPU、计算节点能否上网还不知道，待用户确认。本地笔记本留给摄像头测试和演示。
 - 云端不做正式训练。长任务拆小，结果及时提交。环境配置见 `docs/cloud-setup.md`，本地见 `docs/local-setup.md`。
 - 本地实验优先用 conda 环境 `tf`（`D:\anaconda3\envs\tf\python.exe`，Python 3.11），缺的包装进去，不新建环境。`tf` 目前没有 PyTorch。本地 GPU 训练前先问用户：往 `tf` 装 CUDA 版 PyTorch（约 3 GB），还是用 base 环境（已有 torch 2.6.0+cu118，但 base 里 numpy 和 pandas 等模块有版本冲突）。
 - 本地大文件（数据集、权重、HuggingFace 和 Torch 缓存）都放在项目目录下（D 盘），不放快满的 C 盘：`HF_HOME`、`TORCH_HOME`、`YOLO_CONFIG_DIR` 指向项目内的 `.cache/`；pip 装大包加 `--no-cache-dir`。

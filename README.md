@@ -2,7 +2,7 @@
 
 Closed-set vs. open-vocabulary detection of everyday objects. Final project for the HTI Artificial Intelligence course (Telecom SudParis, 2026).
 
-**Status:** classes chosen from Open Images statistics (glasses, hat, scarf, watch, headphones, pen); data download script next.
+**Status:** 14 classes chosen (6 from Open Images, 8 from Objects365); data and training scripts written and smoke-tested on CPU; full download and training to run on a cluster (`docs/cluster.md`).
 
 ## Idea
 
@@ -23,9 +23,19 @@ Closed-set vs. open-vocabulary detection of everyday objects. Final project for 
 | `scripts/oi_common.py` | Open Images metadata download, class hierarchy, COCO-overlap table |
 | `scripts/oi_class_stats.py` | Per-class image/box statistics used to choose the classes |
 | `scripts/o365_class_stats.py` | Objects365 statistics for the extra classes |
+| `scripts/classes.py` | The 14 classes and how Open Images / Objects365 labels map onto them |
+| `scripts/oi_build.py` | Open Images: choose images, download, rotate, resize, write YOLO labels |
+| `scripts/o365_build.py` | Objects365: choose images, stream them out of the image patches, write YOLO labels |
+| `scripts/build_dataset.py` | Combine both sources into image lists and dataset YAML files |
+| `scripts/train.py` | Train one planned experiment (E1-E8) |
+| `scripts/show_labels.py` | Draw labels on images to check them by eye |
+| `cluster/` | Pipeline script and SLURM templates for the cluster |
+| `docs/cluster.md` | How to run download and training on the cluster (Chinese) |
 | `results/` | Metrics and figures, small files only |
 | `data/`, `runs/` | Datasets and training outputs, local only (git-ignored) |
 
 ## Data and license
 
 Open Images Dataset V7 (Google). Annotations: CC BY 4.0. Images: listed as CC BY 2.0 by their Flickr authors; per-image author and license are in the Open Images metadata files. Slides and web pages that show dataset images credit the source.
+
+Objects365 (Shao et al., ICCV 2019), used for the 8 extra classes, via HuggingFace mirrors of its annotations and images. Its official license terms are not verified yet; third-party mirrors list CC BY 4.0.
