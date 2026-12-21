@@ -22,6 +22,7 @@ Closed-set vs. open-vocabulary detection of everyday objects. Final project for 
 | `cloud/setup.sh` | Setup script for cloud sessions |
 | `scripts/oi_common.py` | Open Images metadata download, class hierarchy, COCO-overlap table |
 | `scripts/oi_class_stats.py` | Per-class image/box statistics used to choose the classes |
+| `scripts/o365_class_stats.py` | Objects365 statistics for the extra classes |
 | `results/` | Metrics and figures, small files only |
 | `data/`, `runs/` | Datasets and training outputs, local only (git-ignored) |
 

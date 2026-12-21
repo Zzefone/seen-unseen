@@ -55,6 +55,39 @@ clean = 去掉 IsGroupOf=1 和 IsDepiction=1 的框。
 - 每张图的作者、原始链接和许可在元数据 CSV 里（`scripts/oi_common.py` 的 `images_*`）。数据脚本要把用到的图的这些信息存一份到 `data/`。
 - PPT、网页版、博客里出现的 Open Images 图片，在图下或末页注明 "Images: Open Images Dataset V7 (Google), CC BY 2.0, author: …"；大量图片时末页统一列出来源并给出数据集链接。
 
+### 1.5 新增类别：Objects365（2026-12-21，待用户确认）
+
+用户要求再加 5～10 类，用网上现成的数据，不自己拍。要求这些类不在 COCO 80 类（YOLO 预训练已经认识的）里，也不在 Open Images 600 类里（训练数据本身没有的）。
+
+**数据来源**：Objects365（365 类，约 174 万张训练图）。
+- 标注：HuggingFace `jxu124/objects365`（parquet，约 1.6 GB，不含图片）。框的格式是像素坐标 `[x1, y1, x2, y2]`，已画框核对。
+- 图片：HuggingFace `guozonghao96/objects365`，是官方训练集原图的镜像，patch0～patch50，每个约 3.8 GB，缺 patch47。云端实测下载速度约 25 MB/s。官方下载地址（ksyuncs.com）和 LVIS 用的 COCO 图片地址，当前云端网络都访问不了。
+- Objects365 的验证集图片这个镜像里没有，所以训练、验证、测试都从训练划分里按图片切分。
+- 许可：官方条款还没核实，第三方镜像标为 CC BY 4.0。PPT 里注明来源，并引用论文（Shao et al., ICCV 2019）。
+
+**统计结果**：脚本 `scripts/o365_class_stats.py`，输出 `results/class_stats/o365_class_stats.csv`（全部 365 类）和 `results/class_stats/o365_candidates.md`。Objects365 的图大多是大场景，物体很小：钥匙的框面积中位数只占全图 0.15%，戒指 0.01%，耳机 0.02%（对比 Open Images 的 watch 是 19%）。所以只用较短边 ≥ 32 像素的框，下表就按这个标准统计"可用图片数"。
+
+| 新增类 | Objects365 类名 | 可用图片（短边 ≥ 32 px） | 难度和备注 |
+|---|---|---|---|
+| key | Key | 589 | 50% 是一串钥匙的 crowd 框；一串钥匙就当一个物体，正好对应"我的钥匙在哪" |
+| wallet | Wallet/Purse | 1,692 | 也包括小手包，可能和 COCO 的 handbag 混 |
+| mask | Mask | 1,576 | 口罩 |
+| bracelet | Bracelet | 28,536（封顶 1,500） | 和 watch 外形接近，适合分析相近物体 |
+| slippers | Slippers | 11,751（封顶 1,500） | |
+| ring | Ring | 2,568 | 很小，最难 |
+| charger | Converter | 575 | 看过样图，是插线板和电源适配器 |
+| globe | Globe | 1,101 | 地球仪，物体大、容易，作为"容易学会"的对照 |
+
+备选：router（447）、medal（465）、poker card（335）。不选的：earphone（172）、lighter（116）、comb（150）、notepaper（181），这几类短边 ≥ 32 像素的图太少。
+
+**下载方式**：需要的图平均分布在全部 50 个压缩包里，要逐个下载，边下边解压，只留需要的图，不在磁盘上存压缩包。每个包约 2.5 分钟，全部约 2 小时（约 190 GB 流量）。云端按每批 10 个包分批跑，也可以放到 Colab 上跑。每类封顶 1,500 张，抽出来的图预计 1～2 GB。
+
+**和 Open Images 混用要注意**
+- Objects365 的图里也标了我们原来的类：Glasses、Hat、Watch、Pen/Pencil、Head Phone。导入时换成我们的类名（`scripts/o365_class_stats.py` 里的 `SAME_AS_OURS`），这样标签是全的。scarf 在 Objects365 里没有对应类，Objects365 图里的围巾就没有框。
+- Open Images 的图里如果有钥匙、钱包等新类，是没有框的，会让新类成绩稍微偏低，分析时量化。
+- Objects365 的场景照和 Open Images 的近景照风格不同，新类的测试集只用 Objects365 的图，另外再在摄像头画面（T2）上看。
+- 训练方式：6 个旧类和新类一起训一个模型，不只用新数据去微调已有模型（否则旧类会被忘掉）。训完检查旧 6 类的 mAP 和 E1 比有没有下降。
+
 ## 2. 训练
 
 主模型：Ultralytics YOLO 小模型（n 和 s），从 COCO 预训练权重微调。
