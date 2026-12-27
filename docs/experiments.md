@@ -61,3 +61,13 @@ Copy this block for each new entry, newest at the bottom.
 - **Checks (by eye, contact sheets drawn with `scripts/show_labels.py`; two kept in `results/samples/`):** Objects365 boxes are `[x1, y1, x2, y2]` pixels and land on the objects. Open Images boxes are given for the file as stored on S3; rotating the image counter-clockwise by `Rotation` and transforming the boxes gives upright images with correct boxes (checked on 6 images with Rotation 90/180/270). Seen problems: Open Images training images miss some boxes of our own classes (e.g. glasses on a face not labelled); some Objects365 `Key` boxes are on key icons in image watermarks.
 - **Results:** pipeline works end to end. The smoke-run metrics (val mAP50 0.011 after 1 epoch on 156 images) mean nothing and are not used.
 - **Conclusion:** ready for the full download and training on the cluster (`docs/cluster.md`). Estimated data volume: ~1.6 GB Open Images images, ~0.75 GB Objects365 images, ~6.6 GB annotation files.
+
+## 2026-12-27 — SLURM template review
+
+- **Where:** cloud CPU (SLURM itself not available; jobs simulated by setting `SLURM_SUBMIT_DIR`, `SLURM_CPUS_PER_TASK`, `SLURM_ARRAY_TASK_ID` and running the sbatch files with bash)
+- **Goal:** check `cluster/` against common SLURM pitfalls before the user runs it.
+- **Measured:** peak RSS of `oi_build.py select` 1.1 GB (102 s), `o365_build.py select` 5.9 GB (105 s); 16G for the data job is enough.
+- **Checked in Ultralytics 8.4.250 source:** the AMP check builds `yolo26n.yaml` (no download); plot fonts fall back to Pillow's default when Arial is missing; label caches are written atomically. So training only needs the pretrained weights pre-downloaded to run on offline compute nodes.
+- **Changes:** `pipeline.sh train` no longer rewrites the image lists (parallel jobs raced on them) and `build_dataset.py` writes atomically; new `pipeline.sh prefetch` (pretrained weights, run with internet); `cluster/slurm/env.sh` activates the Python environment in batch jobs; partition/account placeholders; no trailing comments on `#SBATCH` lines; train defaults placed before user options so they can be overridden; array concurrency 4.
+- **Simulated runs:** `train.sbatch E1 --smoke --device cpu` (user `--device` overrode the default) finished; array tasks 47 (patch missing from the mirror) and 0 (already done) exited at once; `prefetch` downloaded yolo26n/s and yolo11n/s.
+- **Conclusion:** templates ready; partition/account/GPU syntax still depend on the user's cluster.

@@ -1,8 +1,9 @@
 #!/bin/bash
-# Full data + training pipeline for a Linux machine or cluster node with internet access.
+# Full data + training pipeline for a Linux machine or cluster node.
 # Usage (from the repository root):
-#   bash cluster/pipeline.sh data          # download and build both datasets (~2.5 h, ~10 GB disk)
-#   bash cluster/pipeline.sh train E1      # train one experiment (needs a GPU)
+#   bash cluster/pipeline.sh prefetch      # pretrained weights; run where there is internet
+#   bash cluster/pipeline.sh data          # prefetch, download and build both datasets (~2.5 h, ~10 GB)
+#   bash cluster/pipeline.sh train E1      # train one experiment (needs a GPU; works offline after data)
 #   bash cluster/pipeline.sh core          # data, then E1-E4 one after another
 # Every step can be re-run: finished work is skipped.
 set -euo pipefail
@@ -10,7 +11,22 @@ cd "$(dirname "$0")/.."
 export YOLO_CONFIG_DIR="$PWD/.cache/ultralytics" HF_HOME="$PWD/.cache/huggingface" TORCH_HOME="$PWD/.cache/torch"
 PY=${PY:-python3}
 
+prefetch() {
+  # Compute nodes are often offline: fetch the pretrained weights training would download on first use.
+  # (Ultralytics 8.4 needs nothing else at train time: the AMP check builds its model from YAML, and
+  # plots fall back to Pillow's default font when Arial cannot be downloaded.)
+  $PY - <<'PYEOF'
+from pathlib import Path
+from ultralytics.utils.downloads import attempt_download_asset
+d = Path(".cache/weights"); d.mkdir(parents=True, exist_ok=True)
+for fam in ("yolo26", "yolo11"):
+    for size in ("n", "s"):
+        print(attempt_download_asset(d / f"{fam}{size}.pt"))
+PYEOF
+}
+
 data() {
+  prefetch
   $PY scripts/oi_build.py select
   $PY scripts/oi_build.py download --workers 32
   $PY scripts/o365_build.py select                          # fetches Objects365 annotations if missing
@@ -21,13 +37,18 @@ data() {
 }
 
 train() {
-  $PY scripts/build_dataset.py
-  $PY scripts/train.py "$1" "${@:2}"
+  # build_dataset.py is NOT run here: several training jobs may start at once and must not
+  # rewrite the image lists under each other. Re-run it by hand after the data changes.
+  if [ ! -f data/yolo/seen14.yaml ]; then
+    echo "data/yolo/seen14.yaml missing: run 'bash cluster/pipeline.sh data' first"; exit 1
+  fi
+  $PY scripts/train.py "$@"
 }
 
 case "${1:-}" in
+  prefetch) prefetch ;;
   data) data ;;
   train) shift; train "$@" ;;
   core) data; for e in E1 E2 E3 E4; do train "$e"; done ;;
-  *) echo "usage: $0 data | train <E1..E8> [train.py options] | core"; exit 1 ;;
+  *) echo "usage: $0 prefetch | data | train <E1..E8> [train.py options] | core"; exit 1 ;;
 esac
