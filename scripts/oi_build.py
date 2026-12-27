@@ -192,13 +192,14 @@ def rotate_boxes(b: pd.DataFrame, rot: int) -> pd.DataFrame:
                          "y1": np.asarray(y1), "y2": np.asarray(y2)})
 
 
-def fetch(row, b: pd.DataFrame, session: requests.Session) -> str:
-    name = row.ImageID
-    if (LBL_DIR / f"{name}.txt").exists():
-        return "skip"
+def get_upright(row, session: requests.Session) -> Image.Image | str:
+    """Download one image (row: ImageID, subset, Rotation), rotate it upright and shrink it to MAX_SIDE.
+
+    Returns the image, or "missing" / "failed". Also used by scripts/t3_build.py.
+    """
     for attempt in range(3):
         try:
-            r = session.get(S3.format(subset=row.subset, id=name), timeout=30)
+            r = session.get(S3.format(subset=row.subset, id=row.ImageID), timeout=30)
             if r.status_code == 404:
                 return "missing"
             r.raise_for_status()
@@ -215,6 +216,17 @@ def fetch(row, b: pd.DataFrame, session: requests.Session) -> str:
     s = MAX_SIDE / max(w, h)
     if s < 1:
         im = im.resize((round(w * s), round(h * s)), Image.LANCZOS)
+    return im
+
+
+def fetch(row, b: pd.DataFrame, session: requests.Session) -> str:
+    name = row.ImageID
+    if (LBL_DIR / f"{name}.txt").exists():
+        return "skip"
+    im = get_upright(row, session)
+    if isinstance(im, str):
+        return im
+    rot = int(row.Rotation)
     rb = rotate_boxes(b, rot)
     lines = [f"{CLASS_ID[r.cls]} {(r.x1 + r.x2) / 2:.6f} {(r.y1 + r.y2) / 2:.6f} {r.x2 - r.x1:.6f} {r.y2 - r.y1:.6f}"
              for r in rb.itertuples()]
@@ -226,8 +238,9 @@ def fetch(row, b: pd.DataFrame, session: requests.Session) -> str:
 def download(limit: int | None, workers: int, splits: list[str]) -> None:
     sel = pd.read_csv(SEL_CSV)
     sel = sel[sel.split.isin(splits)]
-    if limit:
-        sel = sel.groupby("split").head(limit)
+    if limit:  # smoke test; keep the test images with pos_no_box so that evaluation's ignore rule is exercised
+        pnb = sel.pos_no_box.fillna("") != ""
+        sel = pd.concat([sel.groupby("split").head(limit), sel[pnb]]).drop_duplicates("ImageID")
     boxes = pd.read_csv(BOX_CSV).groupby("ImageID")
     IMG_DIR.mkdir(parents=True, exist_ok=True)
     LBL_DIR.mkdir(parents=True, exist_ok=True)

@@ -4,6 +4,7 @@
 #   bash cluster/pipeline.sh prefetch      # pretrained weights; run where there is internet
 #   bash cluster/pipeline.sh data          # prefetch, download and build both datasets (~2.5 h, ~10 GB)
 #   bash cluster/pipeline.sh train E1      # train one experiment (needs a GPU; works offline after data)
+#   bash cluster/pipeline.sh eval runs/E1/weights/best.pt [evaluate.py options]  # needs a GPU; works offline after data
 #   bash cluster/pipeline.sh core          # data, then E1-E4 one after another
 # Every step can be re-run: finished work is skipped.
 set -euo pipefail
@@ -34,6 +35,18 @@ data() {
   $PY scripts/oi_build.py status
   $PY scripts/o365_build.py status
   $PY scripts/build_dataset.py
+  $PY scripts/t3_build.py select                            # T3 test sets (Open Images val + test, ~1 min)
+  $PY scripts/t3_build.py download --workers 32             # ~6,900 images, ~1.1 GB
+  $PY scripts/t3_build.py status
+}
+
+evaluate() {
+  # like train: build_dataset.py is not run here (parallel jobs must not rewrite the image lists)
+  if [ ! -f data/yolo/val.txt ]; then
+    echo "data/yolo/val.txt missing: run 'bash cluster/pipeline.sh data' first"; exit 1
+  fi
+  $PY scripts/evaluate.py "$@"
+  if [ -f data/t3/selection.csv ]; then $PY scripts/audit.py export "$1"; fi
 }
 
 train() {
@@ -49,6 +62,7 @@ case "${1:-}" in
   prefetch) prefetch ;;
   data) data ;;
   train) shift; train "$@" ;;
+  eval) shift; evaluate "$@" ;;
   core) data; for e in E1 E2 E3 E4; do train "$e"; done ;;
-  *) echo "usage: $0 prefetch | data | train <E1..E8> [train.py options] | core"; exit 1 ;;
+  *) echo "usage: $0 prefetch | data | train <E1..E8> [train.py options] | eval <weights> [evaluate.py options] | core"; exit 1 ;;
 esac

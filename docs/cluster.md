@@ -53,6 +53,8 @@ sbatch cluster/slurm/data.sbatch       # 或者提交作业（计算节点能上
 | Objects365 选图 | `scripts/o365_build.py select` | 55～105 秒，峰值内存 5.9 GB；第一次会先下载约 1.6 GB 标注 |
 | Objects365 抽图 | `scripts/o365_build.py extract --patches 0-50` | 每个压缩包约 2.5 分钟，50 个约 2 小时，共 8,688 张 |
 | 合并 | `scripts/build_dataset.py` | 几秒 |
+| T3 选图 | `scripts/t3_build.py select` | 约 1 分钟（只读 val + test 的标注，约 250 MB，Open Images 选图时已下载） |
+| T3 下载图片 | `scripts/t3_build.py download` | 约 6,900 张、约 1.1 GB；冒烟测试 120 张约 2 秒 |
 
 Objects365 抽图最慢，可以用作业数组并行：
 
@@ -89,6 +91,26 @@ bash cluster/pipeline.sh train E1 --device 0          # 不用 SLURM，直接跑
 - 超出作业时限被停掉的话，接着跑：`sbatch cluster/slurm/train.sbatch E1 --resume`。
 - 输出在 `runs/<实验>/`，每次训练结束会在 `results/train_summary.csv` 追加一行。
 
+## 3.6 评测（需要 GPU，可以离线；云端用冒烟权重在 CPU 上跑通过，2026-12-27）
+
+```bash
+sbatch cluster/slurm/eval.sbatch runs/E1/weights/best.pt              # 提交作业
+bash cluster/pipeline.sh eval runs/E1/weights/best.pt --device 0      # 不用 SLURM，直接跑
+```
+
+等价于下面两步（可以单独跑）：
+
+```bash
+python3 scripts/evaluate.py runs/E1/weights/best.pt --device 0   # 阈值（val）、T1、T3、unknown
+python3 scripts/audit.py export runs/E1/weights/best.pt          # 人工核验用的拼图和 CSV
+```
+
+- 先要跑完 `pipeline.sh data`（包括 T3 的图）；评测步骤不会改写图片清单，可以和训练、其他评测同时跑。
+- `evaluate.py` 先在 val 上定置信度阈值 τ（14 类平均 F1 最大）和 unknown 阈值，再出 T1（两个来源分别和合并，另跑一遍 Ultralytics 自带的 val 作参照）、T3、unknown。`--parts val t1` 只跑一部分；`--no-ultralytics` 跳过参照。
+- 预测结果缓存在 `runs/eval/<实验>/`，权重不变就不重复预测。输入尺寸默认用训练时的 imgsz。
+- 输出在 `results/eval/<实验>/`，都是小文件（CSV、JSON、PNG，`audit/` 里的拼图约 1 MB）。
+- 没有 `data/t3/` 时只跑阈值和 T1。
+
 ## 4. 结果怎么交回来
 
 训练完把这些小文件提交到仓库（或者发给助手）：
@@ -97,5 +119,6 @@ bash cluster/pipeline.sh train E1 --device 0          # 不用 SLURM，直接跑
 - `runs/<实验>/results.csv`、`runs/<实验>/args.yaml`，以及 `runs/<实验>/` 下的图（`results.png`、`confusion_matrix*.png`、`*_curve.png`），复制到 `results/runs/<实验>/`
 - 权重 `runs/<实验>/weights/best.pt`（约 5～20 MB）不进仓库，留在集群上，演示时拷到笔记本
 - 节点信息：GPU 型号、每轮耗时
+- 评测结果：整个 `results/eval/<实验>/` 文件夹（含 `audit/` 里的拼图和 `audit.csv`，核验列由助手看图填）
 
 助手根据这些结果做分析、画图、写实验记录。

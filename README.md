@@ -2,7 +2,7 @@
 
 Closed-set vs. open-vocabulary detection of everyday objects. Final project for the HTI Artificial Intelligence course (Telecom SudParis, 2026).
 
-**Status:** 14 classes chosen (6 from Open Images, 8 from Objects365); data and training scripts written and smoke-tested on CPU; full download and training to run on a cluster (`docs/cluster.md`).
+**Status:** 14 classes chosen (6 from Open Images, 8 from Objects365); data, training and evaluation (T1, T3, unknown, audit) scripts written and smoke-tested on CPU; full download, training and evaluation to run on a cluster (`docs/cluster.md`).
 
 ## Idea
 
@@ -29,9 +29,14 @@ Closed-set vs. open-vocabulary detection of everyday objects. Final project for 
 | `scripts/build_dataset.py` | Combine both sources into image lists and dataset YAML files |
 | `scripts/train.py` | Train one planned experiment (E1-E8) |
 | `scripts/show_labels.py` | Draw labels on images to check them by eye |
+| `scripts/t3_build.py` | T3 test sets from Open Images val + test: verified-negative images, boxes of novel classes (near / far / ambiguous), unverified pool |
+| `scripts/evaluate.py` | Evaluate one model: threshold on val, T1 (with ignore rules + Ultralytics reference), T3, unknown score |
+| `scripts/det_metrics.py` | IoU, COCO-style matching, AP, P/R/F1 vs confidence, AUROC (numpy) |
+| `scripts/audit.py` | Contact sheets + CSV of the most confident "false positives" on unverified images, and the verdict summary |
+| `tests/` | Hand-computed checks of the metric code (`python -m pytest tests -q`) |
 | `cluster/` | Pipeline script and SLURM templates for the cluster |
 | `docs/cluster.md` | How to run download and training on the cluster (Chinese) |
-| `results/` | Metrics and figures, small files only |
+| `results/` | Metrics and figures, small files only (`results/eval/<run>/`: evaluation outputs) |
 | `data/`, `runs/` | Datasets and training outputs, local only (git-ignored) |
 
 ## Data and license

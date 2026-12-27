@@ -26,3 +26,6 @@ Thumbs.db
 
 # Cluster job logs
 logs/
+
+# Evaluation outputs of smoke-test weights (pipeline checks only, numbers mean nothing)
+results/eval/*_smoke/
