@@ -92,3 +92,11 @@ Copy this block for each new entry, newest at the bottom.
   - By eye: T3 boxes drawn on images with Rotation 90, 180 and 270 land on the objects; audit contact sheets show the right box with context.
 - **Results:** pipeline works end to end and writes `results/eval/<run>/` (threshold, T1 tables + PR curves + Ultralytics comparison, T3-neg FPPI, T3-obj confusion rate and matrix, FPPI-vs-tau curve, confidence histogram, unknown.json, audit/). The smoke-weights numbers (e.g. tau 0.03) mean nothing and are not kept (`results/eval/*_smoke/` is git-ignored).
 - **Conclusion:** ready to evaluate E1 on the cluster: `bash cluster/pipeline.sh eval runs/E1/weights/best.pt --device 0` after `t3_build.py select/download` (part of `pipeline.sh data`). After the run, the assistant fills `audit/audit.csv` by looking at the sheets and runs `audit.py summarize`.
+
+## 2026-12-27 — Adapting the cluster scripts to Albator
+
+- **Where:** cloud CPU (Albator itself not touched: its rules forbid AI agents on the cluster).
+- **Input:** the user's Albator notes (SLURM, `preemptable` partition/QoS only, accounts `ima_7216` / `pro_7235`, GPUs `nvidia_l4` / `nvidia_h100_nvl` / `nvidia_h200_nvl` by name, no conda/modules, 4 GiB per user on the login node, compute nodes online, preemption = immediate kill + requeue up to 5 times).
+- **Changes:** account/partition/QoS/`--gres=gpu:nvidia_l4:1`/`--requeue`/`--open-mode=append` in all sbatch files; `env.sh` activates the uv venv `~/venvs/seen`; `train.py` resumes automatically from `last.pt`, keeps an atomic `last_good.pt`/`best_good.pt` after each save (Ultralytics writes `last.pt` in place) and marks finished runs with `DONE`; Open Images / Objects365 labels written atomically; new `pipeline.sh smoke` + `smoke.sbatch`.
+- **Tests:** a 3-epoch CPU run killed with `kill -9` after the first save, then `last.pt` truncated to 1 KB: the rerun restored `last_good.pt`, resumed at epoch 2, finished, wrote the summary; a third run stopped at once on `DONE`. `pipeline.sh smoke --device cpu` passed end to end in 3 min 39 s. `train.sbatch` run with simulated SLURM variables and a venv; with no venv, `env.sh` stops with a clear message.
+- **Open issue:** permission to run this project's AI-written code on Albator (rule 4); the PickWise permission does not cover it.

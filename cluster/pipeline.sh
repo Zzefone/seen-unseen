@@ -2,6 +2,7 @@
 # Full data + training pipeline for a Linux machine or cluster node.
 # Usage (from the repository root):
 #   bash cluster/pipeline.sh prefetch      # pretrained weights; run where there is internet
+#   bash cluster/pipeline.sh smoke         # small data subset + 1-epoch training + evaluation: checks the setup
 #   bash cluster/pipeline.sh data          # prefetch, download and build both datasets (~2.5 h, ~10 GB)
 #   bash cluster/pipeline.sh train E1      # train one experiment (needs a GPU; works offline after data)
 #   bash cluster/pipeline.sh eval runs/E1/weights/best.pt [evaluate.py options]  # needs a GPU; works offline after data
@@ -40,6 +41,22 @@ data() {
   $PY scripts/t3_build.py status
 }
 
+smoke() {
+  # A few minutes of work on a small subset (plus the first-time annotation downloads, ~7 GB).
+  # The selections it makes are the real ones, so `data` afterwards continues from here.
+  prefetch
+  $PY scripts/oi_build.py select
+  $PY scripts/oi_build.py download --limit 30 --workers 16
+  $PY scripts/o365_build.py select
+  $PY scripts/o365_build.py extract --patches 0
+  $PY scripts/build_dataset.py
+  $PY scripts/t3_build.py select
+  $PY scripts/t3_build.py download --limit 20 --workers 16
+  $PY scripts/train.py E1 --smoke "$@"
+  $PY scripts/evaluate.py runs/E1_smoke/weights/best.pt "$@"
+  echo "smoke test passed (scores of the smoke run mean nothing; do not commit results/eval/E1_smoke)"
+}
+
 evaluate() {
   # like train: build_dataset.py is not run here (parallel jobs must not rewrite the image lists)
   if [ ! -f data/yolo/val.txt ]; then
@@ -61,8 +78,9 @@ train() {
 case "${1:-}" in
   prefetch) prefetch ;;
   data) data ;;
+  smoke) shift; smoke "$@" ;;
   train) shift; train "$@" ;;
   eval) shift; evaluate "$@" ;;
   core) data; for e in E1 E2 E3 E4; do train "$e"; done ;;
-  *) echo "usage: $0 prefetch | data | train <E1..E8> [train.py options] | eval <weights> [evaluate.py options] | core"; exit 1 ;;
+  *) echo "usage: $0 prefetch | smoke [--device 0] | data | train <E1..E8> [train.py options] | eval <weights> [evaluate.py options] | core"; exit 1 ;;
 esac

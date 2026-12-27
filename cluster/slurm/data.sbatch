@@ -1,19 +1,26 @@
 #!/bin/bash
-# TEMPLATE: adjust the #SBATCH lines and cluster/slurm/env.sh to your cluster. Needs internet access
-# (HuggingFace, storage.googleapis.com, open-images-dataset.s3.amazonaws.com). If compute nodes
-# are offline, run `bash cluster/pipeline.sh data` on a login / transfer node instead.
+# Download and build both datasets (~2.5 h). Albator compute nodes have internet access (HuggingFace,
+# storage.googleapis.com, open-images-dataset.s3.amazonaws.com). Usage: sbatch cluster/slurm/data.sbatch
 #
 # Submit from the repository root (the job runs in $SLURM_SUBMIT_DIR; SLURM copies this file to a
 # spool directory, so paths relative to the script do not work), after `mkdir -p logs`.
-# Many clusters also need a partition / account: remove one "#" from the lines below and fill in.
-##SBATCH --partition=<partition>
-##SBATCH --account=<account>
-#SBATCH --job-name=seen-data
+# Albator (Telecom SudParis): account / partition / QoS below; check with `sbatch --test-only <file>`.
+# Account ima_7216 = "artificial intelligence for vr/ar"; use pro_7235 if this project belongs to that course.
+# Add a course comment if the teacher's permission asks for one:
+##SBATCH --comment="<course>"
+#SBATCH --account=ima_7216
+#SBATCH --partition=preemptable
+#SBATCH --qos=preemptable
+# preempted jobs are killed at once and requeued (up to 5 times); every step here can restart
+#SBATCH --requeue
+#SBATCH --job-name=ia-seen-data
 #SBATCH --cpus-per-task=8
-# measured peak: 5.9 GB (Objects365 select)
-#SBATCH --mem=16G
+# measured peak: 5.9 GB (Objects365 select); never run this on the login node (4 GiB limit)
+#SBATCH --mem=12G
 #SBATCH --time=06:00:00
 #SBATCH --output=logs/%x-%j.out
+# keep the log of earlier attempts when a preempted job is requeued
+#SBATCH --open-mode=append
 set -euo pipefail
 cd "$SLURM_SUBMIT_DIR"
 source cluster/slurm/env.sh

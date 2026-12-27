@@ -231,7 +231,9 @@ def fetch(row, b: pd.DataFrame, session: requests.Session) -> str:
     lines = [f"{CLASS_ID[r.cls]} {(r.x1 + r.x2) / 2:.6f} {(r.y1 + r.y2) / 2:.6f} {r.x2 - r.x1:.6f} {r.y2 - r.y1:.6f}"
              for r in rb.itertuples()]
     im.save(IMG_DIR / f"{name}.jpg", quality=92)
-    (LBL_DIR / f"{name}.txt").write_text("\n".join(lines) + "\n")  # label last = done marker
+    lbl = LBL_DIR / f"{name}.txt"  # label last = done marker; atomic, as a job can be killed any time
+    lbl.with_suffix(".part").write_text("\n".join(lines) + "\n")
+    lbl.with_suffix(".part").replace(lbl)
     return "ok"
 
 

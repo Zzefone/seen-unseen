@@ -193,7 +193,9 @@ def save_image(name: str, data: bytes, row: pd.Series, b: pd.DataFrame) -> None:
     IMG_DIR.mkdir(parents=True, exist_ok=True)
     LBL_DIR.mkdir(parents=True, exist_ok=True)
     im.save(IMG_DIR / f"{name}.jpg", quality=92)
-    (LBL_DIR / f"{name}.txt").write_text("\n".join(yolo_lines(b, w, h)) + "\n")  # label last = done marker
+    lbl = LBL_DIR / f"{name}.txt"  # label last = done marker; atomic, as a job can be killed any time
+    lbl.with_suffix(".part").write_text("\n".join(yolo_lines(b, w, h)) + "\n")
+    lbl.with_suffix(".part").replace(lbl)
 
 
 def extract(spec: str) -> None:
